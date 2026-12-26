@@ -6,6 +6,7 @@
 
     <application
         android:label="Джарвис"
+        android:icon="@drawable/ic_launcher"
         android:theme="@android:style/Theme.Material.NoActionBar"
         android:usesCleartextTraffic="true">
         <activity
