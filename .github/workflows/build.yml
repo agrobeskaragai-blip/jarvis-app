@@ -11,6 +11,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Fix file paths
+        run: |
+          find . -type f -not -path './.git/*' | sort
+          mkdir -p app/src/main/java/com/jarvis/app
+          find . -iname '*manifest*.xml' -exec cp -f {} app/src/main/AndroidManifest.xml \; || true
+          find . -name 'MainActivity.java' -exec cp -f {} app/src/main/java/com/jarvis/app/MainActivity.java \; || true
+          ls -la app/src/main/
+
       - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
