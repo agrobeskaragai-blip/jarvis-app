@@ -16,8 +16,27 @@ jobs:
           mkdir -p app/src/main/java/com/jarvis/app
           APP_GRADLE=$(grep -rl namespace --include='build.gradle' . | head -1)
           cp -f "$APP_GRADLE" app/build.gradle || true
-          find . -name '*.xml' -exec cp -f {} app/src/main/AndroidManifest.xml \; || true
           find . -name 'MainActivity.java' -exec cp -f {} app/src/main/java/com/jarvis/app/MainActivity.java \; || true
+          cat > app/src/main/AndroidManifest.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.INTERNET" />
+              <uses-permission android:name="android.permission.RECORD_AUDIO" />
+              <application
+                  android:label="Jarvis"
+                  android:theme="@android:style/Theme.Material.NoActionBar"
+                  android:usesCleartextTraffic="true">
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          EOF
           cat > settings.gradle <<'EOF'
           pluginManagement {
               repositories {
@@ -42,6 +61,7 @@ jobs:
           }
           EOF
           ls -la app/src/main/
+          cat app/src/main/AndroidManifest.xml
 
       - name: Set up Java 17
         uses: actions/setup-java@v4
