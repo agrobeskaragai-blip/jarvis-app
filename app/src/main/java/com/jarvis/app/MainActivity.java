@@ -3,7 +3,12 @@ package com.jarvis.app;
 import android.app.Activity;
 import android.content.Intent;
 import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
+import android.hardware.camera2.CameraManager;
+import android.net.Uri;
 import android.os.Bundle;
+import android.provider.MediaStore;
+import android.provider.Settings;
 import android.speech.RecognizerIntent;
 import android.speech.tts.TextToSpeech;
 import android.view.Gravity;
@@ -12,6 +17,7 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import org.json.JSONObject;
 
@@ -30,6 +36,16 @@ public class MainActivity extends Activity {
     private ScrollView scroll;
     private EditText input;
     private TextToSpeech tts;
+    private TextView orb;
+    private boolean torchOn = false;
+
+    private GradientDrawable rounded(int color, int radius, int strokeColor, int stroke) {
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(color);
+        d.setCornerRadius(radius);
+        if (stroke > 0) d.setStroke(stroke, strokeColor);
+        return d;
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -45,37 +61,66 @@ public class MainActivity extends Activity {
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(Color.rgb(5, 15, 30));
+        root.setBackgroundColor(Color.rgb(2, 8, 20));
+        root.setPadding(24, 30, 24, 20);
+
+        orb = new TextView(this);
+        orb.setText("◉");
+        orb.setTextColor(Color.rgb(120, 220, 255));
+        orb.setTextSize(54);
+        orb.setGravity(Gravity.CENTER);
+        GradientDrawable circle = new GradientDrawable();
+        circle.setShape(GradientDrawable.OVAL);
+        circle.setColor(Color.rgb(4, 35, 65));
+        circle.setStroke(6, Color.rgb(0, 190, 255));
+        orb.setBackground(circle);
+        LinearLayout.LayoutParams orbLp = new LinearLayout.LayoutParams(230, 230);
+        orbLp.gravity = Gravity.CENTER_HORIZONTAL;
+        orbLp.setMargins(0, 10, 0, 10);
+        root.addView(orb, orbLp);
 
         TextView title = new TextView(this);
         title.setText("Д.Ж.А.Р.В.И.С.");
-        title.setTextColor(Color.rgb(80, 200, 255));
-        title.setTextSize(24);
+        title.setTextColor(Color.rgb(120, 220, 255));
+        title.setTextSize(26);
         title.setGravity(Gravity.CENTER);
-        title.setPadding(0, 40, 0, 20);
         root.addView(title);
+
+        TextView status = new TextView(this);
+        status.setText("●  СИСТЕМА ОНЛАЙН");
+        status.setTextColor(Color.rgb(80, 255, 170));
+        status.setTextSize(12);
+        status.setGravity(Gravity.CENTER);
+        status.setPadding(0, 4, 0, 14);
+        root.addView(status);
 
         scroll = new ScrollView(this);
         messages = new LinearLayout(this);
         messages.setOrientation(LinearLayout.VERTICAL);
-        messages.setPadding(30, 10, 30, 10);
+        messages.setPadding(6, 10, 6, 10);
         scroll.addView(messages);
         root.addView(scroll, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
 
         LinearLayout bottom = new LinearLayout(this);
         bottom.setOrientation(LinearLayout.HORIZONTAL);
-        bottom.setPadding(20, 10, 20, 30);
+        bottom.setGravity(Gravity.CENTER_VERTICAL);
+        bottom.setPadding(0, 12, 0, 6);
 
         input = new EditText(this);
-        input.setHint("Напишите сэру...");
+        input.setHint("Приказ, сэр...");
         input.setTextColor(Color.WHITE);
-        input.setHintTextColor(Color.GRAY);
-        bottom.addView(input, new LinearLayout.LayoutParams(0,
-                LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        input.setHintTextColor(Color.rgb(130, 170, 200));
+        input.setPadding(30, 22, 30, 22);
+        input.setBackground(rounded(Color.rgb(8, 30, 55), 60, Color.rgb(0, 150, 220), 3));
+        LinearLayout.LayoutParams inputLp = new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        inputLp.setMargins(0, 0, 12, 0);
+        bottom.addView(input, inputLp);
 
         Button mic = new Button(this);
         mic.setText("🎤");
+        mic.setBackground(rounded(Color.rgb(8, 30, 55), 60, Color.rgb(0, 150, 220), 3));
         mic.setOnClickListener(v -> {
             Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
             intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,
@@ -87,27 +132,36 @@ public class MainActivity extends Activity {
 
         Button send = new Button(this);
         send.setText("➤");
+        send.setTextColor(Color.WHITE);
+        send.setBackground(rounded(Color.rgb(0, 130, 220), 60, Color.rgb(120, 220, 255), 3));
         send.setOnClickListener(v -> {
             String text = input.getText().toString().trim();
             if (!text.isEmpty()) {
                 input.setText("");
-                sendToJarvis(text);
+                handleCommand(text);
             }
         });
-        bottom.addView(send);
+        LinearLayout.LayoutParams sendLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        sendLp.setMargins(12, 0, 0, 0);
+        bottom.addView(send, sendLp);
 
         root.addView(bottom);
         setContentView(root);
 
-        addMessage("Джарвис: К вашим услугам, сэр.", false);
+        addMessage("К вашим услугам, сэр. Скажите: открой YouTube", false);
     }
 
     private void addMessage(String text, boolean mine) {
         TextView tv = new TextView(this);
         tv.setText(text);
         tv.setTextSize(17);
-        tv.setPadding(24, 16, 24, 16);
-        tv.setTextColor(mine ? Color.WHITE : Color.rgb(180, 230, 255));
+        tv.setPadding(28, 18, 28, 18);
+        tv.setTextColor(Color.WHITE);
+        tv.setBackground(mine
+                ? rounded(Color.rgb(0, 110, 200), 42, 0, 0)
+                : rounded(Color.rgb(10, 38, 68), 42, Color.rgb(0, 140, 210), 2));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -118,9 +172,75 @@ public class MainActivity extends Activity {
         scroll.post(() -> scroll.fullScroll(ScrollView.FOCUS_DOWN));
     }
 
+    private void jarvisSay(String text) {
+        addMessage(text, false);
+        if (tts != null) tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "jarvis");
+    }
+
+    private boolean openPackage(String pkg, String name) {
+        Intent intent = getPackageManager().getLaunchIntentForPackage(pkg);
+        if (intent != null) {
+            startActivity(intent);
+            jarvisSay("Открываю " + name + ", сэр.");
+            return true;
+        }
+        jarvisSay("Сэр, " + name + " на телефоне не нашёл.");
+        return true;
+    }
+
+    private boolean tryOpenApp(String raw) {
+        String q = raw.toLowerCase(new Locale("ru", "RU"));
+        if (!q.contains("откро") && !q.contains("включ") && !q.contains("запуст")) return false;
+
+        if (q.contains("ютуб") || q.contains("youtube")) return openPackage("com.google.android.youtube", "YouTube");
+        if (q.contains("ватсап") || q.contains("whatsapp")) return openPackage("com.whatsapp", "WhatsApp");
+        if (q.contains("телеграм") || q.contains("telegram")) return openPackage("org.telegram.messenger", "Telegram");
+        if (q.contains("хром") || q.contains("chrome")) return openPackage("com.android.chrome", "Chrome");
+        if (q.contains("роблокс") || q.contains("roblox")) return openPackage("com.roblox.client", "Roblox");
+        if (q.contains("калькулятор")) return openPackage("com.google.android.calculator", "калькулятор");
+        if (q.contains("карт")) return openPackage("com.google.android.apps.maps", "карты");
+
+        try {
+            if (q.contains("камер")) {
+                startActivity(new Intent(MediaStore.ACTION_IMAGE_CAPTURE));
+                jarvisSay("Открываю камеру, сэр.");
+                return true;
+            }
+            if (q.contains("фото") || q.contains("галере")) {
+                Intent intent = new Intent(Intent.ACTION_VIEW);
+                intent.setType("image/*");
+                startActivity(intent);
+                jarvisSay("Открываю фото, сэр.");
+                return true;
+            }
+            if (q.contains("настройк")) {
+                startActivity(new Intent(Settings.ACTION_SETTINGS));
+                jarvisSay("Открываю настройки, сэр.");
+                return true;
+            }
+            if (q.contains("фонарик")) {
+                CameraManager cm = (CameraManager) getSystemService(CAMERA_SERVICE);
+                String id = cm.getCameraIdList()[0];
+                torchOn = !torchOn;
+                cm.setTorchMode(id, torchOn);
+                jarvisSay(torchOn ? "Фонарик включён, сэр." : "Фонарик выключен, сэр.");
+                return true;
+            }
+        } catch (Exception e) {
+            jarvisSay("Сэр, не получилось открыть.");
+            return true;
+        }
+        return false;
+    }
+
+    private void handleCommand(String text) {
+        addMessage(text, true);
+        if (tryOpenApp(text)) return;
+        sendToJarvis(text);
+    }
+
     private void sendToJarvis(String text) {
-        addMessage("Вы: " + text, true);
-        addMessage("Джарвис думает...", false);
+        addMessage("Думаю...", false);
         final TextView thinking = (TextView) messages.getChildAt(messages.getChildCount() - 1);
 
         new Thread(() -> {
@@ -150,7 +270,7 @@ public class MainActivity extends Activity {
             }
             final String finalAnswer = answer;
             runOnUiThread(() -> {
-                thinking.setText("Джарвис: " + finalAnswer);
+                thinking.setText(finalAnswer);
                 scroll.post(() -> scroll.fullScroll(ScrollView.FOCUS_DOWN));
                 if (tts != null) {
                     tts.speak(finalAnswer, TextToSpeech.QUEUE_FLUSH, null, "jarvis");
@@ -166,7 +286,7 @@ public class MainActivity extends Activity {
             ArrayList<String> results =
                     data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
             if (results != null && !results.isEmpty()) {
-                sendToJarvis(results.get(0));
+                handleCommand(results.get(0));
             }
         }
     }
